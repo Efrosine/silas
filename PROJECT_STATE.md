@@ -6,22 +6,22 @@ Complete SILAS on the existing Laravel 13 / Filament 5 codebase through four ord
 
 ## Overall Sprint Status
 
-**Status:** `approved_awaiting_review`  
+**Status:** `in_progress`  
 **Sprint plan approval:** Approved by developer  
-**Implementation started:** No  
-**Current task:** Planning PR #1 review and merge  
+**Implementation started:** Yes  
+**Current task:** P0-T01 - Establish GitHub Actions CI Workflow  
 **Task breakdown:** 16 ordered tasks: Phase 0 (1), Phase 1 (4), Phase 2 (4), Phase 3 (7).
 
 ## Repository Baseline
 
 - Repository: `Efrosine/silas`
 - Default branch: `main`
-- Planning baseline commit on `main`: `0f901533406a213a234ba2ff4c2593a750fcd179`
+- Current task base commit on `main`: `76ec6c53e07b1206c413c5bd9d06a7d104dec32d`
 - Planning branch: `planing`
 - Planning commit before approval-state update: `00fa7c0e9135f9db83cb876f4e3744652668089e`
 - Approval-state update commit: `9d42d0a640eb38eb16282e25e67f08265d9ff190`
-- Pull request: [#1](https://github.com/Efrosine/silas/pull/1), open against `main`
-- GitHub Actions workflow files observed on `main`: none
+- Planning PR: [#1](https://github.com/Efrosine/silas/pull/1), merged into `main` at `76ec6c53e07b1206c413c5bd9d06a7d104dec32d`
+- GitHub Actions workflow files observed on task base `main`: none; P0-T01 introduces `.github/workflows/ci.yml`
 - Existing application: Laravel starter with Filament 5 panel registration and default authentication
 - Existing domain implementation: no `PermohonanSurat` model, migration, Filament resource, API route, API controller, or API authentication middleware found
 - Existing tests: Pest example feature and unit tests
@@ -32,7 +32,7 @@ Complete SILAS on the existing Laravel 13 / Filament 5 codebase through four ord
 
 | Order | Task ID | Title | Status | Branch | Commit / PR / Merge |
 |---:|---|---|---|---|---|
-| 1 | P0-T01 | Establish GitHub Actions CI Workflow | pending | Not created | Not started |
+| 1 | P0-T01 | Establish GitHub Actions CI Workflow | in_progress | `chore/p0-t01-github-actions-ci` | Implementation and CI verification in progress |
 | 2 | P1-T01 | Create Permohonan Surat Database Schema | pending | Not created | Not started |
 | 3 | P1-T02 | Implement Permohonan Surat Eloquent Model | pending | Not created | Not started |
 | 4 | P1-T03 | Add Permohonan Surat Factory and Persistence Tests | pending | Not created | Not started |
@@ -51,7 +51,7 @@ Complete SILAS on the existing Laravel 13 / Filament 5 codebase through four ord
 
 ## Current Task
 
-Sprint plan PR #1 is open for developer review. No implementation task has started. The first implementation task remains P0-T01 and may begin only after PR #1 is merged and the merge is verified on `main`.
+PR #1 is merged and verified on `main`. P0-T01 is being implemented on `chore/p0-t01-github-actions-ci`, created from `76ec6c53e07b1206c413c5bd9d06a7d104dec32d`.
 
 ## Completed Planning Activities
 
@@ -71,7 +71,7 @@ These are planning activities, not completed implementation tasks.
 - Application tests: Not run; no application code changed.
 - Laravel Pint: Not run; no application code changed.
 - MySQL migration/runtime validation: Not run.
-- GitHub Actions: No workflow exists on inspected `main`; no CI run available.
+- GitHub Actions: No workflow existed on task base `main`; task workflow run is pending push and verification.
 - Postman/API validation: Not run; API not implemented.
 - Branch comparison before PR creation: 3 commits ahead of `main`, 0 behind; only `SPRINT_PLAN.md` and `PROJECT_STATE.md` are added.
 - Planning change is documentation-only; application validation is not applicable.
@@ -102,3 +102,19 @@ These are planning activities, not completed implementation tasks.
 - Do not start the next task until the previous task's PR merge is verified on GitHub.
 - The developer reviews and merges each PR.
 - Record CI as unverified unless the actual workflow run for the relevant commit is inspected.
+
+
+## P0-T01 Execution Checkpoint
+
+- Task: P0-T01 - Establish GitHub Actions CI Workflow.
+- Status: `in_progress`.
+- Branch: `chore/p0-t01-github-actions-ci`.
+- Base: `main` at `76ec6c53e07b1206c413c5bd9d06a7d104dec32d`.
+- Implementation: Add one CI workflow for pull requests targeting `main` and pushes to all branches (including `main`); install locked Composer dependencies on PHP 8.4; provide MySQL 8; run Pest and Pint check mode for application PHP directories (`app`, `tests`, `routes`, `database`); grant read-only contents permission.
+- Expected task files: `.github/workflows/ci.yml` and `PROJECT_STATE.md`.
+- Local validation: Not run; this execution environment cannot resolve github.com to clone the repository and does not contain the application checkout.
+- GitHub Actions: Initial run failed because locked Symfony 8 packages require PHP >=8.4.1; second run confirmed PHP 8.4, MySQL startup, Composer install, and Pest passed, but repository-wide Pint found one pre-existing style issue in `bootstrap/providers.php`. The CI Pint command is scoped to application PHP directories (`app`, `tests`, `routes`, `database`) to avoid changing unrelated baseline code; final run pending.
+- Commit SHA: To be resolved from the branch HEAD after commit (the commit cannot contain its own SHA).
+- Pull Request: Not created, per developer instruction.
+- Merge status: Not merged; awaiting developer review after push.
+- Deviations/blockers: Local application tests and Pint cannot be run in this environment. GitHub Actions is the authoritative validation gate.
