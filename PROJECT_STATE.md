@@ -9,7 +9,7 @@ Complete SILAS on the existing Laravel 13 / Filament 5 codebase through four ord
 **Status:** `in_progress`  
 **Sprint plan approval:** Approved by developer  
 **Implementation started:** Yes  
-**Current task:** P0-T01 - Establish GitHub Actions CI Workflow  
+**Current task:** P1-T01 - Create Permohonan Surat Database Schema  
 **Task breakdown:** 16 ordered tasks: Phase 0 (1), Phase 1 (4), Phase 2 (4), Phase 3 (7).
 
 ## Repository Baseline
@@ -32,8 +32,8 @@ Complete SILAS on the existing Laravel 13 / Filament 5 codebase through four ord
 
 | Order | Task ID | Title | Status | Branch | Commit / PR / Merge |
 |---:|---|---|---|---|---|
-| 1 | P0-T01 | Establish GitHub Actions CI Workflow | in_progress | `chore/p0-t01-github-actions-ci` | Implementation and CI verification in progress |
-| 2 | P1-T01 | Create Permohonan Surat Database Schema | pending | Not created | Not started |
+| 1 | P0-T01 | Establish GitHub Actions CI Workflow | merged | `chore/p0-t01-github-actions-ci` | PR #2 merged at `07a9b40d636469bc24ca1acb4c6467c530269d7e`; GitHub Actions run #50153233900 succeeded |
+| 2 | P1-T01 | Create Permohonan Surat Database Schema | awaiting_review | `feat/p1-t01-permohonan-surat-schema` | Implemented; awaiting developer PR review |
 | 3 | P1-T02 | Implement Permohonan Surat Eloquent Model | pending | Not created | Not started |
 | 4 | P1-T03 | Add Permohonan Surat Factory and Persistence Tests | pending | Not created | Not started |
 | 5 | P1-T04 | Align MySQL Environment Configuration and Verify Domain Persistence | pending | Not created | Not started |
@@ -51,7 +51,7 @@ Complete SILAS on the existing Laravel 13 / Filament 5 codebase through four ord
 
 ## Current Task
 
-PR #1 is merged and verified on `main`. P0-T01 is being implemented on `chore/p0-t01-github-actions-ci`, created from `76ec6c53e07b1206c413c5bd9d06a7d104dec32d`.
+PR #1 and PR #2 are merged and verified on `main`. P0-T01 is complete. P1-T01 is implemented on `feat/p1-t01-permohonan-surat-schema`, based on `07a9b40d636469bc24ca1acb4c6467c530269d7e`.
 
 ## Completed Planning Activities
 
@@ -107,14 +107,30 @@ These are planning activities, not completed implementation tasks.
 ## P0-T01 Execution Checkpoint
 
 - Task: P0-T01 - Establish GitHub Actions CI Workflow.
-- Status: `in_progress`.
+- Status: `merged`.
 - Branch: `chore/p0-t01-github-actions-ci`.
 - Base: `main` at `76ec6c53e07b1206c413c5bd9d06a7d104dec32d`.
 - Implementation: Add one CI workflow for pull requests targeting `main` and pushes to all branches (including `main`); install locked Composer dependencies on PHP 8.4; provide MySQL 8; run Pest and Pint check mode for application PHP directories (`app`, `tests`, `routes`, `database`); grant read-only contents permission.
 - Expected task files: `.github/workflows/ci.yml` and `PROJECT_STATE.md`.
 - Local validation: Not run; this execution environment cannot resolve github.com to clone the repository and does not contain the application checkout.
-- GitHub Actions: Initial run failed because locked Symfony 8 packages require PHP >=8.4.1; second run confirmed PHP 8.4, MySQL startup, Composer install, and Pest passed, but repository-wide Pint found one pre-existing style issue in `bootstrap/providers.php`. The CI Pint command is scoped to application PHP directories (`app`, `tests`, `routes`, `database`) to avoid changing unrelated baseline code; final run pending.
-- Commit SHA: To be resolved from the branch HEAD after commit (the commit cannot contain its own SHA).
+- GitHub Actions: Passed; verified workflow run #50153233900 for merge commit `07a9b40d636469bc24ca1acb4c6467c530269d7e`.
+- Commit SHA: `07a9b40d636469bc24ca1acb4c6467c530269d7e` (merge commit).
+- Pull Request: #2, merged.
+- Merge status: Merged and verified on `main`.
+- Deviations/blockers: Local application tests and Pint were not run; GitHub Actions was the authoritative validation gate.
+
+
+## P1-T01 Execution Checkpoint
+
+- Task: P1-T01 - Create Permohonan Surat Database Schema.
+- Status: `awaiting_review`.
+- Branch: `feat/p1-t01-permohonan-surat-schema`.
+- Base: `main` at `07a9b40d636469bc24ca1acb4c6467c530269d7e`.
+- Implementation: Add one migration creating `permohonan_surat` with an auto-incrementing BIGINT primary key, `nama_pemohon` VARCHAR(255), `nik` VARCHAR(16), `jenis_surat` VARCHAR(255), `keperluan` TEXT, `status` VARCHAR(255) defaulting to `menunggu`, and Laravel timestamps. Rollback drops only this table.
+- Changed files: `database/migrations/2026_12_18_000000_create_permohonan_surat_table.php`, `PROJECT_STATE.md`.
+- Local validation: Not run; no Laravel application checkout/runtime is available in this execution environment. Migration definition reviewed against existing migration conventions.
+- GitHub Actions: Pending verification for the task commit at the time this checkpoint was committed.
+- Commit SHA: Exact task commit SHA is available in the GitHub branch HEAD and task handoff; it cannot be embedded in its own commit contents.
 - Pull Request: Not created, per developer instruction.
-- Merge status: Not merged; awaiting developer review after push.
-- Deviations/blockers: Local application tests and Pint cannot be run in this environment. GitHub Actions is the authoritative validation gate.
+- Merge status: Not merged; awaiting developer review and PR merge.
+- Deviations/blockers: The existing CI workflow runs Pest and Pint but does not explicitly execute `php artisan migrate`; therefore MySQL migration execution is not claimed as verified.
