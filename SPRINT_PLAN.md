@@ -125,258 +125,86 @@ No existing SILAS domain or API behavior was found to reuse.
 - API data and Filament data must come from the same database/model.
 - API authentication must remain separate from Filament login.
 
-## 4. Task Execution Order
+## 4. Phase and Task Execution Order
 
-| Order | Task ID | Title | Depends on | Branch convention |
-|---:|---|---|---|---|
-| 1 | SILAS-01 | Establish Permohonan Surat Domain and MySQL Persistence | None | `feat/permohonan-surat-domain` |
-| 2 | SILAS-02 | Implement Filament Permohonan Surat Administration | SILAS-01 merged | `feat/filament-permohonan-surat` |
-| 3 | SILAS-03 | Implement Static-Token REST API for Permohonan Surat | SILAS-01 merged; SILAS-02 merged by sequential workflow | `feat/permohonan-surat-api` |
-| 4 | SILAS-04 | Add GitHub Actions CI Validation | SILAS-01 through SILAS-03 merged | `chore/github-actions-ci` |
+Setiap phase dipecah menjadi task kecil yang berurutan dan dapat direview secara independen. Format tabel mengikuti acuan `Efrosine/software-factory/.software-factory/PHASE_1_SPRINT_PLAN.md`: **Task, Type, Objective / output, Dependencies, Acceptance criteria**. Task berikutnya baru dimulai setelah task sebelumnya di-merge ke `main` dan merge diverifikasi.
 
-Tasks are intentionally sequential to match the mandatory workflow. SILAS-03 technically depends on the shared domain delivered by SILAS-01; SILAS-02 is nevertheless completed and merged before SILAS-03 because the project workflow prohibits starting the next task before the previous task is merged.
+### Phase 0 — CI Foundation
 
-## 5. Detailed Task Definitions
+**Objective:** Menyediakan satu quality gate otomatis sebelum implementasi aplikasi dimulai.
 
-## SILAS-01 - Establish Permohonan Surat Domain and MySQL Persistence
+| Task | Type | Objective / output | Dependencies | Acceptance criteria |
+|---|---|---|---|---|
+| P0-T01 Establish GitHub Actions CI Workflow | Infrastructure / CI | Satu workflow GitHub Actions untuk validasi pull request ke `main` dan push ke `main`, menggunakan PHP, Composer lockfile, MySQL service, Pest, dan Pint. | None | Tepat satu workflow CI dibuat pada Phase 0; dependency di-install dari lockfile; MySQL tersedia untuk test; Pest dan Pint check dijalankan; kegagalan salah satu check menggagalkan workflow; permission minimal; run untuk commit task selesai dengan conclusion sukses. |
 
-**Objective:** Create the shared Eloquent domain model and database schema required by both the Filament Admin Interface and REST API.
+**Phase 0 exit:** P0-T01 merged ke `main` dan GitHub Actions run untuk commit tersebut telah diverifikasi sukses. Phase 1 tidak dimulai sebelumnya. Phase 0 hanya memiliki satu task CI, tidak ada subtask CI terpisah.
 
-**Context:** The repository currently has only the default Laravel user/framework schema. The PRD and architecture define one primary resource, `PermohonanSurat`, and require MySQL as the database.
+### Phase 1 — Domain and MySQL Persistence
 
-**Scope:**
-- Add a migration for `permohonan_surat`.
-- Add the `PermohonanSurat` Eloquent model.
-- Define the resource fields and appropriate mass-assignment behavior.
-- Store NIK as a string with a 16-character capacity; do not cast it to an integer.
-- Ensure status defaults to `menunggu`.
-- Keep status values aligned with the four contract values.
-- Add a factory if it materially supports tests or local setup.
-- Align `.env.example` database settings with the required MySQL configuration while retaining safe placeholders and no credentials.
-- Preserve existing framework migrations, user model, and authentication.
+**Objective:** Membangun schema dan domain `PermohonanSurat` bersama yang akan digunakan Filament dan REST API.
 
-**Expected implementation areas:**
-- `app/Models/PermohonanSurat.php`
-- `database/migrations/*create_permohonan_surat_table.php`
-- `database/factories/PermohonanSuratFactory.php` (if needed)
-- `.env.example`
-- Relevant model/database tests under `tests/`
+| Task | Type | Objective / output | Dependencies | Acceptance criteria |
+|---|---|---|---|---|
+| P1-T01 Create Permohonan Surat Database Schema | Implementation / migration | Migration untuk tabel `permohonan_surat` dengan seluruh kolom domain. | P0-T01 merged | Migration membuat primary key integer, `nama_pemohon`, `nik` string(16), `jenis_surat`, `keperluan` text, `status` default `menunggu`, dan timestamps; migration framework yang ada tetap utuh. |
+| P1-T02 Implement Permohonan Surat Eloquent Model | Implementation / domain | Model Eloquent yang memetakan schema dan mendefinisikan atribut yang dapat diisi serta status domain. | P1-T01 merged | Model dapat create/retrieve/update record; NIK tetap string termasuk leading zero; status konsisten dengan `menunggu`, `diproses`, `selesai`, `ditolak`; default status `menunggu`. |
+| P1-T03 Add Permohonan Surat Factory and Persistence Tests | Test / domain | Factory dan test otomatis untuk persistence serta aturan dasar domain. | P1-T02 merged | Factory menghasilkan data valid; test membuktikan persistence, tipe NIK string/leading zero, default status, dan schema; test deterministik lulus. |
+| P1-T04 Align MySQL Environment Configuration and Verify Domain Persistence | Configuration / verification | Contoh konfigurasi environment selaras MySQL dan verifikasi migration/domain dengan konfigurasi test yang terdokumentasi. | P1-T01, P1-T02, P1-T03 merged | `.env.example` mendokumentasikan MySQL tanpa credential; test suite berjalan; hasil verifikasi menyebutkan database engine yang benar-benar dipakai; tidak mengklaim runtime MySQL bila tidak dijalankan pada MySQL. |
 
-**Dependencies:** None.
+**Phase 1 exit:** Schema, model, status rules, persistence tests, dan konfigurasi contoh MySQL memenuhi kebutuhan domain. Framework tables dan authentication yang ada tetap berfungsi.
 
-**Acceptance criteria:**
-1. A migration creates `permohonan_surat` with generated primary key, `nama_pemohon`, `nik`, `jenis_surat`, `keperluan`, `status`, and timestamps.
-2. `nik` is stored in a string column with a maximum length of 16; it is not an integer column.
-3. `keperluan` supports text content.
-4. New records default to `status=menunggu` without requiring a client-supplied value.
-5. The model can persist and retrieve all resource fields.
-6. The four allowed status values are represented consistently for use by subsequent tasks.
-7. Existing user/framework migrations and authentication-related tables remain intact.
-8. `.env.example` documents MySQL connection variables without containing credentials or a real secret.
+### Phase 2 — Filament Administration
 
-**Validation requirements:**
-- Run the relevant migration tests against the configured test database.
-- Verify schema column types and default status.
-- Test model persistence and NIK string preservation, including a value with a leading zero.
-- Run the existing Pest suite.
-- Run Laravel Pint on changed PHP files.
-- Do not claim MySQL runtime validation unless a MySQL service was actually available and used.
+**Objective:** Menghadirkan CRUD administrasi permohonan surat melalui Filament 5 yang sudah tersedia.
 
-**Expected deliverables:**
-- Resource migration and Eloquent model.
-- Necessary factory/test support.
-- MySQL-oriented example configuration.
-- Automated tests for schema and persistence.
-- `PROJECT_STATE.md` update in the task branch.
+| Task | Type | Objective / output | Dependencies | Acceptance criteria |
+|---|---|---|---|---|
+| P2-T01 Register Permohonan Surat Filament Resource and List Table | Implementation / UI | Resource Filament terdaftar pada panel yang ada beserta tabel daftar permohonan. | Phase 1 complete and merged | Resource ter-discover oleh panel; admin terautentikasi dapat membuka daftar record; kolom utama relevan ditampilkan; `/admin`, login, dan dashboard tetap berfungsi. |
+| P2-T02 Implement Create Permohonan Surat Form | Implementation / UI | Form create dengan field dan validasi yang sesuai domain. | P2-T01 merged | Admin dapat membuat record dengan field wajib; NIK divalidasi 16 digit; status awal `menunggu`; record tersimpan pada tabel yang sama. |
+| P2-T03 Implement View and Edit Permohonan Surat Pages | Implementation / UI | Halaman detail dan edit untuk record yang sudah ada. | P2-T02 merged | Admin dapat melihat detail dan mengubah field; status hanya menerima empat nilai yang diizinkan; perubahan persisten dan dapat dibaca melalui model yang sama. |
+| P2-T04 Implement Delete Action and Filament CRUD Feature Coverage | Implementation / acceptance test | Aksi delete serta feature tests untuk alur CRUD Filament secara menyeluruh. | P2-T03 merged | Admin dapat menghapus record; tests mencakup list, create, view, edit/status change, delete, dan akses unauthenticated; seluruh perubahan menggunakan shared table. |
 
-## SILAS-02 - Implement Filament Permohonan Surat Administration
+**Phase 2 exit:** Admin terautentikasi dapat list, view, create, edit, mengubah status, dan delete record. Semua perubahan tersimpan di tabel `permohonan_surat` yang sama.
 
-**Objective:** Provide village staff with complete CRUD management of `PermohonanSurat` through the existing Filament Admin Panel.
+### Phase 3 — Static-Token REST API
 
-**Context:** Filament 5 is already installed and the existing Admin Panel provider enables login and discovers resources under `app/Filament/Resources`. SILAS-01 supplies the shared model and table.
+**Objective:** Mengimplementasikan endpoint REST sesuai kontrak dalam potongan kecil, dengan autentikasi, validasi, response behavior, dan persistence bersama.
 
-**Scope:**
-- Add a Filament Resource using the repository's installed Filament 5 conventions.
-- Provide list/table and record detail access.
-- Provide create, edit, and delete operations.
-- Include the required resource fields.
-- Constrain status input to the four allowed values.
-- Apply the default `menunggu` status on creation.
-- Reuse the existing panel, authentication, and shared Eloquent model.
-- Do not introduce complex roles, permissions, custom pages, or unrelated dashboard changes.
+| Task | Type | Objective / output | Dependencies | Acceptance criteria |
+|---|---|---|---|---|
+| P3-T01 Configure Static Bearer Token and Authentication Middleware | Implementation / security | Konfigurasi `API_STATIC_TOKEN` dan middleware Bearer Token untuk seluruh endpoint API. | Phase 1 complete and merged | Token hanya dibaca dari environment/config; token kosong, hilang, atau tidak valid menghasilkan HTTP 401 sesuai envelope kontrak; perbandingan aman; tidak ada token nyata di repository. |
+| P3-T02 Implement List Permohonan Surat Endpoint | Implementation / API | `GET /api/permohonan-surat` untuk daftar record. | P3-T01 merged | Endpoint terproteksi mengembalikan HTTP 200 dan response list sesuai contoh kontrak, termasuk timestamps dan success envelope. |
+| P3-T03 Implement Show Permohonan Surat Endpoint | Implementation / API | `GET /api/permohonan-surat/{id}` untuk detail satu record. | P3-T02 merged | Record ada menghasilkan HTTP 200 dengan representasi detail sesuai kontrak; ID tidak ditemukan menghasilkan HTTP 404 dan error envelope. |
+| P3-T04 Implement Create Permohonan Surat Endpoint and Validation | Implementation / API | `POST /api/permohonan-surat` untuk membuat record baru dengan validasi request. | P3-T03 merged | Request valid membuat record dan HTTP 201; status selalu `menunggu`; client tidak dapat mengontrol ID/status; validasi gagal HTTP 422 dengan `errors`; response mengikuti contoh kontrak. |
+| P3-T05 Implement Full Update Permohonan Surat Endpoint and Validation | Implementation / API | `PUT /api/permohonan-surat/{id}` untuk full update data record. | P3-T04 merged | Semua field wajib dikirim; status harus salah satu dari empat nilai; sukses HTTP 200; record hilang HTTP 404; validasi gagal HTTP 422; response mengikuti kontrak. |
+| P3-T06 Implement Delete Permohonan Surat Endpoint | Implementation / API | `DELETE /api/permohonan-surat/{id}` untuk menghapus record. | P3-T05 merged | Penghapusan sukses HTTP 204 dengan body kosong; ID tidak ditemukan HTTP 404; endpoint tetap memerlukan Bearer Token. |
+| P3-T07 Add API Contract Regression and Cross-Interface Tests | Acceptance test / integration | Regression tests untuk seluruh API contract dan konsistensi data API-Filament. | P3-T01 through P3-T06 merged; Phase 2 complete and merged | Tests mencakup lima endpoint, auth failure, 404, 422, response codes/envelopes, empty 204, persistence, dan akses data lintas interface; seluruh suite lulus. |
 
-**Expected implementation areas:**
-- `app/Filament/Resources/PermohonanSuratResource.php` and associated resource pages/schemas/tables as required by Filament 5.
-- Relevant Filament feature tests under `tests/Feature/`
+**Phase 3 exit:** Lima endpoint memenuhi `API_CONTRACT.md`; authentication dan validation failure menghasilkan response yang ditentukan; API dan Filament memakai data yang sama; regression suite lulus.
 
-**Dependencies:** SILAS-01 merged into `main`.
+### Global execution rule
 
-**Acceptance criteria:**
-1. The resource is discoverable by the existing Admin Panel provider.
-2. An authenticated admin can view a list of persisted requests.
-3. An authenticated admin can open a request record.
-4. An authenticated admin can create a request with all required fields.
-5. A newly created request receives `menunggu` as its initial status.
-6. An authenticated admin can edit request data and select only the four allowed statuses.
-7. An authenticated admin can delete a request.
-8. Changes made through Filament persist to the same `permohonan_surat` table used by the Eloquent model.
-9. The existing `/admin` login and default dashboard remain functional.
+Task dikerjakan strikt berurutan meskipun dependensi teknis memungkinkan paralel. Setelah branch task di-push, berhenti untuk review developer dan merge PR. Task selanjutnya harus dimulai dari `main` terbaru setelah merge task sebelumnya diverifikasi. Jangan mengerjakan task berikutnya lebih awal pada branch task sebelumnya.
 
-**Validation requirements:**
-- Add Filament feature tests for list, create, edit/status change, and delete.
-- Verify unauthenticated access follows the existing Filament authentication behavior.
-- Verify persisted changes through Eloquent/database assertions.
-- Run the full Pest suite and Laravel Pint.
-- Use Filament 5 APIs supported by the installed dependency; do not copy examples for another major version.
-
-**Expected deliverables:**
-- Filament resource and only the supporting resource classes required.
-- Automated Filament feature tests.
-- `PROJECT_STATE.md` update in the task branch.
-
-## SILAS-03 - Implement Static-Token REST API for Permohonan Surat
-
-**Objective:** Implement all five contract-defined REST endpoints, static Bearer Token authentication, validation, and consistent JSON responses using the shared `PermohonanSurat` model.
-
-**Context:** The repository currently has no API route file, API controller, API middleware, or resource-specific API tests. The API is the primary project focus. Its behavior must be independent of Filament.
-
-**Scope:**
-- Register `/api/permohonan-surat` routes using the Laravel 13 routing bootstrap conventions.
-- Implement list, show, create, full update, and delete endpoints.
-- Add environment-backed `API_STATIC_TOKEN` configuration.
-- Add middleware that rejects missing, invalid, or unconfigured tokens with HTTP 401.
-- Ensure token comparison does not expose the configured token.
-- Validate request data according to `API_CONTRACT.md`.
-- Use consistent JSON response structures and the specified status codes.
-- Prevent client control of ID and initial status during creation.
-- Use the shared model/database; do not add a separate API data store.
-- Add focused API feature tests.
-
-**Expected implementation areas:**
-- `bootstrap/app.php` and/or API route registration as required by Laravel 13
-- `routes/api.php`
-- `config/services.php` or a focused configuration entry for the static token
-- `app/Http/Middleware/*` for Bearer Token authentication
-- `app/Http/Controllers/Api/*`
-- `app/Http/Requests/*` where appropriate
-- `app/Http/Resources/*` where appropriate
-- `tests/Feature/Api/*`
-- `.env.example`
-
-**Dependencies:** SILAS-01 merged into `main`; SILAS-02 must also be merged before starting due to the sprint's sequential review workflow.
-
-**Acceptance criteria:**
-1. `GET /api/permohonan-surat` returns HTTP 200 and the contract's success envelope with a data array.
-2. `GET /api/permohonan-surat/{id}` returns HTTP 200 for an existing record and the documented 404 envelope for a missing record.
-3. `POST /api/permohonan-surat` creates a record and returns HTTP 201 with the documented success envelope.
-4. POST always assigns `menunggu`; a submitted `status` or `id` cannot override generated values.
-5. `PUT /api/permohonan-surat/{id}` requires all required fields, accepts only an allowed status, updates the existing record, and returns HTTP 200.
-6. PUT for a missing record returns HTTP 404 with the documented error envelope.
-7. `DELETE /api/permohonan-surat/{id}` deletes an existing record and returns HTTP 204 with an empty response body.
-8. DELETE for a missing record returns HTTP 404 with the documented error envelope.
-9. All five endpoints reject a missing token, an invalid token, and an unavailable configured token with HTTP 401 and the contract's authentication error envelope.
-10. Validation rejects missing required fields, non-string/overlong values where specified, NIK values that are not exactly 16 numeric digits, and invalid status values on update with HTTP 422 and an `errors` object.
-11. Request/response data uses JSON as specified; API errors do not expose stack traces or internal implementation details.
-12. Data created or updated through the API is visible through the same Eloquent model and Filament resource; Filament-created data is retrievable through the API.
-13. API operation does not require or invoke Filament authentication.
-
-**Validation requirements:**
-- Feature-test all five endpoints.
-- Test success and not-found behavior.
-- Test missing, invalid, and unset token behavior.
-- Test POST default status and rejection/ignoring of client-controlled ID/status according to contract.
-- Test NIK length/digits, required fields, max lengths, and update status validation.
-- Test persistence and shared data access.
-- Assert exact HTTP codes and response envelope/body behavior, including empty 204 body.
-- Run the full Pest suite and Laravel Pint.
-- Perform the documented Postman demonstration when a developer environment and token are available; record manual testing only if actually performed.
-
-**Expected deliverables:**
-- API routes, controller(s), middleware, validation/request classes, and response resource(s) as justified by the existing codebase.
-- `API_STATIC_TOKEN` environment configuration documentation in `.env.example` only; never commit an actual token.
-- Automated API feature tests.
-- `PROJECT_STATE.md` update in the task branch.
-
-## SILAS-04 - Add GitHub Actions CI Validation
-
-**Objective:** Add a repository workflow that automatically validates task changes using the testing and formatting tools already declared by the project.
-
-**Context:** The architecture requires GitHub Actions and the workflow document makes it the primary source of automated validation. No workflow files currently exist in the repository. Pest and Pint are already declared dependencies, so no new testing or formatting package is required.
-
-**Scope:**
-- Add a focused GitHub Actions workflow for pull requests targeting `main` and pushes to `main`.
-- Set up a supported PHP runtime and install Composer dependencies from the lock file.
-- Configure an ephemeral database suitable for the automated test suite; prefer MySQL service validation to match the required database engine.
-- Run Laravel/Pest tests.
-- Run Laravel Pint in check mode.
-- Keep workflow permissions minimal.
-- Do not add deployment, release, secret-management, or unrelated automation.
-
-**Expected implementation areas:**
-- `.github/workflows/ci.yml` (or a single clearly named equivalent)
-- Any minimal test configuration changes required for deterministic CI execution
-- `PROJECT_STATE.md`
-
-**Dependencies:** SILAS-01, SILAS-02, and SILAS-03 merged into `main`.
-
-**Acceptance criteria:**
-1. A GitHub Actions workflow exists in `.github/workflows/`.
-2. The workflow runs for pull requests targeting `main` and pushes to `main`.
-3. The workflow installs dependencies using `composer install` with the committed lock file.
-4. The workflow provisions/configures the database required by the test suite, aligned with MySQL requirements.
-5. The workflow runs the Pest/Laravel test suite and fails when tests fail.
-6. The workflow runs Pint in test/check mode and fails when formatting checks fail.
-7. The workflow does not require a committed `.env`, database password, or API static token.
-8. A workflow run associated with the task commit completes successfully before the task is reported as CI-passed.
-
-**Validation requirements:**
-- Inspect the workflow YAML and confirm trigger, PHP setup, dependency installation, database service/configuration, test command, and Pint command.
-- Push the task branch and inspect the GitHub Actions run for its commit SHA.
-- Verify the workflow conclusion and inspect logs if it fails.
-- Do not report CI as passed until the actual run has completed successfully.
-
-**Expected deliverables:**
-- One focused GitHub Actions workflow.
-- Any strictly necessary deterministic test configuration.
-- Verified workflow run and `PROJECT_STATE.md` update.
-
-## 6. Task Dependencies
-
-### 6.1 Dependency graph
+## 5. Task Dependencies
 
 ```text
-SILAS-01: Domain model + database
-    |
-    v
-SILAS-02: Filament administration
-    |
-    v
-SILAS-03: REST API + Bearer Token
-    |
-    v
-SILAS-04: GitHub Actions CI
+P0-T01
+  |
+  v
+P1-T01 -> P1-T02 -> P1-T03 -> P1-T04
+  |
+  v
+P2-T01 -> P2-T02 -> P2-T03 -> P2-T04
+  |
+  v
+P3-T01 -> P3-T02 -> P3-T03 -> P3-T04 -> P3-T05 -> P3-T06 -> P3-T07
 ```
 
-### 6.2 Merge gate
+Dependency edges are logical prerequisites. The workflow imposes a strict sequential merge gate: every task starts from the latest `main` only after its predecessor has been merged and verified. P3-T07 additionally verifies cross-interface behavior and therefore requires Phase 2 to be complete.
 
-For every task:
-1. Inspect the latest GitHub `main` state.
-2. Confirm the previous task's PR has been merged and verify the merge on GitHub.
-3. Create a dedicated branch from the latest `main`.
-4. Implement only the assigned task.
-5. Update `PROJECT_STATE.md` in that task branch.
-6. Run relevant local checks when available.
-7. Commit and push the task branch.
-8. Inspect GitHub Actions for the pushed commit when a workflow exists.
-9. Report the task as awaiting developer review.
-10. Wait for the developer to open, review, and merge the PR.
-11. Verify the merge on `main` before starting the next task.
+## 6. Sprint-wide Validation Strategy
 
-Branch names are specified in the task order table. Never commit directly to `main`, create or merge a PR on behalf of the developer, or base a later task on an unmerged branch.
-
-## 7. Sprint-wide Validation Strategy
-
-### 7.1 Automated tests
+### 6.1 Automated tests
 
 Use the existing Pest installation and Laravel testing integration. Add tests alongside the behavior introduced by each task rather than postponing all tests until the end.
 
@@ -386,22 +214,22 @@ Coverage must include:
 - API authentication, endpoint success/failure behavior, validation, response format, status codes, and persistence.
 - Cross-interface data consistency through the shared database/model.
 
-### 7.2 Code quality
+### 6.2 Code quality
 
 - Run Laravel Pint on changed PHP files during each task.
 - Use Pint check mode in CI.
 - Do not introduce static analysis or new dependencies unless separately justified and approved.
 - Follow the installed Laravel 13 and Filament 5 conventions.
 
-### 7.3 Database
+### 6.3 Database
 
 - MySQL is the target database.
 - Preserve existing framework tables and data.
 - Use migrations for schema changes.
-- Automated tests may use an isolated CI database service; CI should exercise MySQL where feasible and consistent with the target stack.
+- Automated tests should use an isolated CI database service configured for MySQL.
 - Never claim MySQL validation unless the tests actually used MySQL.
 
-### 7.4 API verification
+### 6.4 API verification
 
 Verify the complete Postman demonstration from `API_CONTRACT.md`:
 1. GET all requests.
@@ -416,7 +244,7 @@ Verify the complete Postman demonstration from `API_CONTRACT.md`:
 
 Also verify that a token is not configured produces 401, and that data is shared with Filament in both directions. Record manual Postman testing only if performed.
 
-### 7.5 GitHub Actions
+### 6.5 GitHub Actions
 
 - GitHub Actions is the primary automated validation source.
 - Identify the workflow run for the exact pushed commit SHA.
@@ -424,24 +252,25 @@ Also verify that a token is not configured produces 401, and that data is shared
 - Inspect failure logs and correct only issues within the assigned task.
 - If a workflow cannot be found or verified, record CI as unverified.
 
-## 8. Completion Criteria
+## 7. Completion Criteria
 
 The sprint is complete only when all of the following are true:
 
-1. All four tasks satisfy their acceptance criteria.
-2. `PermohonanSurat` persists in MySQL using the defined fields and status rules.
-3. Village staff can perform CRUD through Filament.
-4. All five REST endpoints conform to the API contract.
-5. Static Bearer Token authentication and 401 behavior are verified.
-6. Validation and 404/422/204 response behavior are covered by tests.
-7. Filament and API use the same data source and cross-interface consistency is verified.
-8. Pest tests and Pint checks pass.
-9. GitHub Actions validation passes for the final task commit.
-10. Each task has been reviewed and merged by the developer.
-11. Every merge has been verified on GitHub `main`.
-12. `PROJECT_STATE.md` accurately records the final task, commit, CI, PR, and merge results.
+1. All 16 tasks across Phases 0–3 satisfy their acceptance criteria.
+2. Phase 0 CI is operational and all task commits have their GitHub Actions result inspected.
+3. `PermohonanSurat` persists in MySQL using the defined fields and status rules.
+4. Village staff can perform CRUD through Filament.
+5. All five REST endpoints conform to the API contract.
+6. Static Bearer Token authentication and 401 behavior are verified.
+7. Validation and 404/422/204 response behavior are covered by tests.
+8. Filament and API use the same data source and cross-interface consistency is verified.
+9. Pest tests and Pint checks pass.
+10. GitHub Actions validation passes for the final task commit.
+11. Each task has been reviewed and merged by the developer.
+12. Every merge has been verified on GitHub `main`.
+13. `PROJECT_STATE.md` accurately records the final task, commit, CI, PR, and merge results.
 
-## 9. Plan Governance
+## 8. Plan Governance
 
 - This file becomes immutable after developer approval.
 - Never update task statuses, rewrite acceptance criteria, reorder, or remove tasks during execution.
